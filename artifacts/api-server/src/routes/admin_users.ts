@@ -3,7 +3,8 @@ import { db } from "@workspace/db";
 import { usersTable } from "@workspace/db";
 import { eq } from "drizzle-orm";
 import { UpdateUserRoleBody, UpdateUserRoleParams, RegisterUserBody } from "@workspace/api-zod";
-import { generateId } from "../lib/auth";
+import { generateId, hashPassword } from "../lib/auth";
+import { requireAdminAuth } from "../middlewares/adminAuth";
 
 const router = Router();
 
@@ -66,6 +67,19 @@ router.delete("/:id", async (req, res) => {
     await db.update(usersTable).set({ isDeleted: true }).where(eq(usersTable.id, req.params.id));
   }
   return res.status(204).send();
+});
+
+router.patch("/:id/reset-password", requireAdminAuth, async (req, res) => {
+  const { password } = req.body;
+  if (!password || typeof password !== "string" || password.length < 6)
+    return res.status(400).json({ error: "Password must be at least 6 characters" });
+  const passwordHash = await hashPassword(password);
+  const [user] = await db.update(usersTable)
+    .set({ passwordHash, resetToken: null, resetTokenExpiresAt: null })
+    .where(eq(usersTable.id, String(req.params.id)))
+    .returning();
+  if (!user) return res.status(404).json({ error: "Not found" });
+  return res.json({ ok: true });
 });
 
 export default router;

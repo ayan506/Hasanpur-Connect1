@@ -933,8 +933,33 @@ function WebDevTab() {
 
 function UsersTab() {
   const { toast } = useToast();
+  const headers = useAdminToken();
   const { data: users, refetch } = useListUsers();
   const updateRole = useUpdateUserRole();
+  const [resetUserId, setResetUserId] = useState<string | null>(null);
+  const [resetPass, setResetPass] = useState("");
+  const [resetLoading, setResetLoading] = useState(false);
+
+  const handleResetPassword = async () => {
+    if (!resetUserId || resetPass.length < 6) return;
+    setResetLoading(true);
+    try {
+      const res = await fetch(`${BASE}/api/admin/users/${resetUserId}/reset-password`, {
+        method: "PATCH",
+        headers: { ...headers },
+        body: JSON.stringify({ password: resetPass }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed");
+      toast({ title: "Password reset successfully" });
+      setResetUserId(null);
+      setResetPass("");
+    } catch (e) {
+      toast({ title: "Failed", description: (e as Error).message, variant: "destructive" });
+    } finally {
+      setResetLoading(false);
+    }
+  };
 
   return (
     <div className="space-y-3">
@@ -946,12 +971,12 @@ function UsersTab() {
         </div>
       ) : users.map(u => (
         <Card key={u.id} className="border-0 shadow-sm">
-          <CardContent className="p-4 flex items-center justify-between gap-4">
+          <CardContent className="p-4 flex items-center justify-between gap-4 flex-wrap">
             <div className="space-y-0.5">
               <p className="font-semibold text-sm">{u.name || u.email}</p>
               <p className="text-xs text-muted-foreground">{u.email}</p>
             </div>
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2 flex-wrap">
               <StatusBadge status={u.role} />
               <Select value={u.role} onValueChange={async val => {
                 try {
@@ -967,10 +992,39 @@ function UsersTab() {
                   <SelectItem value="admin">Admin</SelectItem>
                 </SelectContent>
               </Select>
+              <Button size="sm" variant="outline" className="h-7 text-xs gap-1" onClick={() => { setResetUserId(String(u.id)); setResetPass(""); }}>
+                <Key className="w-3 h-3" /> Reset Password
+              </Button>
             </div>
           </CardContent>
         </Card>
       ))}
+
+      <Dialog open={!!resetUserId} onOpenChange={open => { if (!open) { setResetUserId(null); setResetPass(""); } }}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Reset User Password</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 mt-2">
+            <div>
+              <Label htmlFor="reset-new-pass">New Password</Label>
+              <Input
+                id="reset-new-pass"
+                type="text"
+                className="mt-1"
+                placeholder="Min. 6 characters"
+                value={resetPass}
+                onChange={e => setResetPass(e.target.value)}
+                minLength={6}
+              />
+              <p className="text-xs text-muted-foreground mt-1">Share this with the user so they can log in.</p>
+            </div>
+            <Button className="w-full" onClick={handleResetPassword} disabled={resetLoading || resetPass.length < 6}>
+              {resetLoading ? "Saving..." : "Set New Password"}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

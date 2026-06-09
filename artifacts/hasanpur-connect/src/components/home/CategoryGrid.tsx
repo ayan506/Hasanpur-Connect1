@@ -1,18 +1,28 @@
 import { Link } from "wouter";
 import { useListCategories } from "@workspace/api-client-react";
 import { Card, CardContent } from "@/components/ui/card";
-import { ArrowRight, Utensils, ShoppingBag, Stethoscope, GraduationCap, Wrench, Car, Briefcase, Building } from "lucide-react";
+import {
+  ArrowRight, Utensils, Stethoscope, GraduationCap, ShoppingCart, Shirt,
+  Smartphone, Hammer, Scissors, Car, BedDouble, Gem, Sofa,
+  Scale, Landmark, Church, Zap, Wrench, Candy, PartyPopper,
+  BookOpen, Fuel, Bus, Wheat, Glasses, Dumbbell, Camera,
+  Package, Building2, Home, LayoutGrid
+} from "lucide-react";
+import type { LucideProps } from "lucide-react";
+import type { ComponentType } from "react";
 
-const getIcon = (name: string) => {
-  const n = name.toLowerCase();
-  if (n.includes('food') || n.includes('restaurant')) return <Utensils className="w-8 h-8" />;
-  if (n.includes('shop') || n.includes('retail')) return <ShoppingBag className="w-8 h-8" />;
-  if (n.includes('health') || n.includes('hospital') || n.includes('clinic')) return <Stethoscope className="w-8 h-8" />;
-  if (n.includes('education') || n.includes('school')) return <GraduationCap className="w-8 h-8" />;
-  if (n.includes('service') || n.includes('repair')) return <Wrench className="w-8 h-8" />;
-  if (n.includes('auto') || n.includes('car')) return <Car className="w-8 h-8" />;
-  if (n.includes('professional') || n.includes('job')) return <Briefcase className="w-8 h-8" />;
-  return <Building className="w-8 h-8" />;
+const iconMap: Record<string, ComponentType<LucideProps>> = {
+  Utensils, Stethoscope, GraduationCap, ShoppingCart, Shirt,
+  Smartphone, Hammer, Scissors, Car, BedDouble, Gem, Sofa,
+  Scale, Landmark, Church, Zap, Wrench, Candy, PartyPopper,
+  BookOpen, Fuel, Bus, Wheat, Glasses, Dumbbell, Camera,
+  Package, Building2, Home, LayoutGrid,
+};
+
+const getIcon = (iconName: string) => {
+  const Icon = iconMap[iconName];
+  if (Icon) return <Icon className="w-8 h-8" />;
+  return <LayoutGrid className="w-8 h-8" />;
 };
 
 export function CategoryGrid() {
@@ -38,7 +48,7 @@ export function CategoryGrid() {
               <Card className="h-full hover-elevate transition-all hover:border-primary/50 cursor-pointer group">
                 <CardContent className="p-6 flex flex-col items-center justify-center text-center gap-3">
                   <div className="p-3 rounded-2xl bg-primary/10 text-primary group-hover:bg-primary group-hover:text-primary-foreground transition-colors">
-                    {getIcon(cat.name)}
+                    {getIcon(cat.icon)}
                   </div>
                   <div>
                     <h3 className="font-semibold text-sm line-clamp-1">{cat.name}</h3>
