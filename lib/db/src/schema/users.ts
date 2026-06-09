@@ -10,6 +10,8 @@ export const usersTable = pgTable("users", {
   isSuspended: boolean("is_suspended").notNull().default(false),
   isDeleted: boolean("is_deleted").notNull().default(false),
   passwordHash: text("password_hash"),
+  resetToken: text("reset_token"),
+  resetTokenExpiresAt: timestamp("reset_token_expires_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 

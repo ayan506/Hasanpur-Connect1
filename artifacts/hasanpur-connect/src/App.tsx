@@ -23,6 +23,7 @@ import DisclaimerPage from "@/pages/Disclaimer";
 import ReviewPolicyPage from "@/pages/ReviewPolicy";
 import GovernmentContactsPage from "@/pages/GovernmentContacts";
 import CommunityPartnersPage from "@/pages/CommunityPartners";
+import ForgotPasswordPage from "@/pages/ForgotPassword";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -55,6 +56,7 @@ function Router() {
       <Route path="/review-policy" component={ReviewPolicyPage} />
       <Route path="/government-contacts" component={GovernmentContactsPage} />
       <Route path="/community-partners" component={CommunityPartnersPage} />
+      <Route path="/forgot-password" component={ForgotPasswordPage} />
       <Route component={NotFound} />
     </Switch>
   );

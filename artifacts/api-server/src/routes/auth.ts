@@ -1,10 +1,11 @@
 import { Router } from "express";
 import { db } from "@workspace/db";
 import { adminSessionsTable, adminLoginHistoryTable, usersTable } from "@workspace/db";
-import { eq, desc } from "drizzle-orm";
+import { eq, desc, and, gt } from "drizzle-orm";
 import { verifyAdminCredentials, generateSessionToken, generateId, hashPassword, verifyPassword } from "../lib/auth";
 import { requireAdminAuth } from "../middlewares/adminAuth";
 import { sendEmail } from "../email/send-email";
+import crypto from "crypto";
 
 const router = Router();
 
@@ -138,6 +139,66 @@ router.post("/auth/register-owner", async (req, res) => {
     passwordHash,
   }).returning();
   return res.status(201).json({ id: user.id, email: user.email, name: user.name, role: user.role });
+});
+
+// POST /api/auth/forgot-password — send reset email
+router.post("/auth/forgot-password", async (req, res) => {
+  const { email } = req.body;
+  if (!email) return res.status(400).json({ error: "Email is required" });
+
+  const [user] = await db.select().from(usersTable).where(eq(usersTable.email, email)).limit(1);
+  // Always return 200 to prevent email enumeration
+  if (!user || !user.passwordHash) return res.json({ ok: true });
+
+  const token = crypto.randomBytes(32).toString("hex");
+  const expiresAt = new Date(Date.now() + 60 * 60 * 1000); // 1 hour
+
+  await db.update(usersTable)
+    .set({ resetToken: token, resetTokenExpiresAt: expiresAt })
+    .where(eq(usersTable.id, user.id));
+
+  const siteUrl = process.env.SITE_URL ?? "";
+  const resetLink = `${siteUrl}/forgot-password?token=${token}&email=${encodeURIComponent(email)}`;
+
+  sendEmail({
+    to: email,
+    subject: "Reset your Hasanpur Connect password",
+    html: `<div style="font-family:sans-serif;max-width:600px;margin:0 auto;padding:20px">
+      <h2 style="color:#ea5c29">Reset Your Password</h2>
+      <p>You requested a password reset for your Hasanpur Connect account.</p>
+      <p>Click the button below to set a new password. This link expires in <strong>1 hour</strong>.</p>
+      <p style="margin:24px 0">
+        <a href="${resetLink}" style="background:#ea5c29;color:#fff;padding:12px 24px;border-radius:6px;text-decoration:none;font-weight:600">
+          Reset Password →
+        </a>
+      </p>
+      <p style="color:#6b7280;font-size:13px">If you did not request this, you can safely ignore this email. Your password will not change.</p>
+    </div>`,
+  }).catch(() => {});
+
+  return res.json({ ok: true });
+});
+
+// POST /api/auth/reset-password — set new password with token
+router.post("/auth/reset-password", async (req, res) => {
+  const { email, token, password } = req.body;
+  if (!email || !token || !password) return res.status(400).json({ error: "email, token, and password are required" });
+  if (typeof password !== "string" || password.length < 6)
+    return res.status(400).json({ error: "Password must be at least 6 characters" });
+
+  const now = new Date();
+  const [user] = await db.select().from(usersTable)
+    .where(and(eq(usersTable.email, email), eq(usersTable.resetToken, token), gt(usersTable.resetTokenExpiresAt, now)))
+    .limit(1);
+
+  if (!user) return res.status(400).json({ error: "Invalid or expired reset link. Please request a new one." });
+
+  const passwordHash = await hashPassword(password);
+  await db.update(usersTable)
+    .set({ passwordHash, resetToken: null, resetTokenExpiresAt: null })
+    .where(eq(usersTable.id, user.id));
+
+  return res.json({ ok: true });
 });
 
 // POST /api/auth/login — verify email + password
