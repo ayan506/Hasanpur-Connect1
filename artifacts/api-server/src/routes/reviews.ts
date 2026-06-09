@@ -3,6 +3,7 @@ import { db } from "@workspace/db";
 import { reviewsTable, businessesTable } from "@workspace/db";
 import { eq, and } from "drizzle-orm";
 import { SubmitReviewBody, UpdateReviewStatusBody, UpdateReviewStatusParams, DeleteReviewParams, ListReviewsQueryParams } from "@workspace/api-zod";
+import { checkReviewMilestone } from "../email/milestones";
 
 const router = Router();
 
@@ -34,6 +35,10 @@ router.patch("/:id/status", async (req, res) => {
   if (!p.success || !body.success) return res.status(400).json({ error: "Invalid input" });
   const [review] = await db.update(reviewsTable).set({ status: body.data.status }).where(eq(reviewsTable.id, p.data.id)).returning();
   if (!review) return res.status(404).json({ error: "Not found" });
+  // Milestone — first_review (only when approved)
+  if (body.data.status === "approved") {
+    checkReviewMilestone(review.businessId).catch(() => {});
+  }
   return res.json({ ...review, businessName: null, createdAt: review.createdAt?.toISOString() });
 });
 

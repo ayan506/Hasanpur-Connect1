@@ -1,5 +1,7 @@
 import app from "./app";
 import { logger } from "./lib/logger";
+import { startWeeklyCron } from "./email/weekly-report";
+import { check30DayMilestones } from "./email/milestones";
 
 const rawPort = process.env["PORT"];
 
@@ -22,4 +24,12 @@ app.listen(port, (err) => {
   }
 
   logger.info({ port }, "Server listening");
+
+  // Start weekly report cron (checks every hour; sends Monday 8AM IST)
+  startWeeklyCron();
+
+  // Start 30-day milestone cron (checks every hour)
+  setInterval(() => {
+    check30DayMilestones().catch((e) => logger.error({ err: e }, "30-day milestone cron error"));
+  }, 60 * 60 * 1000);
 });

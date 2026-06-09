@@ -2,6 +2,8 @@ import { Router } from "express";
 import { db } from "@workspace/db";
 import { businessesTable, categoriesTable, reviewsTable, productsTable } from "@workspace/db";
 import { eq, sql, and, ilike, or, desc } from "drizzle-orm";
+import { sendEmail } from "../email/send-email";
+import { checkApprovalMilestone } from "../email/milestones";
 import {
   CreateBusinessBody,
   UpdateBusinessBody,
@@ -139,6 +141,26 @@ router.post("/", async (req, res) => {
     faqsJson: d.faqs ? JSON.stringify(d.faqs) : null,
     status: "pending",
   }).returning();
+
+  // Email #2 — New listing submitted → admin
+  if (process.env.ADMIN_EMAIL) {
+    const siteUrl = process.env.SITE_URL ?? "";
+    sendEmail({
+      to: process.env.ADMIN_EMAIL,
+      subject: `New listing pending: ${biz.name}`,
+      html: `<div style="font-family:sans-serif;max-width:600px;margin:0 auto;padding:20px">
+        <h2 style="color:#ea5c29">New Listing Pending Review</h2>
+        <table style="width:100%;border-collapse:collapse">
+          <tr><td style="padding:8px;font-weight:600;border:1px solid #e5e7eb">Business Name</td><td style="padding:8px;border:1px solid #e5e7eb">${biz.name}</td></tr>
+          <tr><td style="padding:8px;font-weight:600;border:1px solid #e5e7eb">Owner Email</td><td style="padding:8px;border:1px solid #e5e7eb">${biz.ownerEmail ?? "N/A"}</td></tr>
+          <tr><td style="padding:8px;font-weight:600;border:1px solid #e5e7eb">Phone</td><td style="padding:8px;border:1px solid #e5e7eb">${biz.phone ?? "N/A"}</td></tr>
+          <tr><td style="padding:8px;font-weight:600;border:1px solid #e5e7eb">Status</td><td style="padding:8px;border:1px solid #e5e7eb">Pending</td></tr>
+        </table>
+        <p style="margin-top:16px"><a href="${siteUrl}/admin" style="background:#ea5c29;color:#fff;padding:10px 20px;border-radius:6px;text-decoration:none;font-weight:600">Review in Admin Panel →</a></p>
+      </div>`,
+    }).catch(() => {});
+  }
+
   return res.status(201).json(await enrichBusiness(biz));
 });
 
@@ -191,6 +213,62 @@ router.patch("/:id/status", async (req, res) => {
   if (body.data.premiumExpiresAt !== undefined) updates.premiumExpiresAt = body.data.premiumExpiresAt ? new Date(body.data.premiumExpiresAt) : null;
   const [biz] = await db.update(businessesTable).set(updates).where(eq(businessesTable.id, p.data.id)).returning();
   if (!biz) return res.status(404).json({ error: "Not found" });
+
+  const siteUrl = process.env.SITE_URL ?? "";
+  const listingUrl = `${siteUrl}/business/${biz.slug}`;
+  const dashboardUrl = `${siteUrl}/dashboard`;
+  const ownerEmail = biz.ownerEmail;
+
+  if (ownerEmail) {
+    if (body.data.status === "approved") {
+      // Email #3 — Listing approved → owner
+      sendEmail({
+        to: ownerEmail,
+        subject: `🎉 Your listing is live on Hasanpur Connect!`,
+        html: `<div style="font-family:sans-serif;max-width:600px;margin:0 auto;padding:20px">
+          <h2 style="color:#ea5c29">🎉 Congratulations! Your listing is now live!</h2>
+          <p>Your business <strong>${biz.name}</strong> has been approved and is now visible to everyone on Hasanpur Connect.</p>
+          <p><a href="${listingUrl}" style="background:#ea5c29;color:#fff;padding:10px 20px;border-radius:6px;text-decoration:none;font-weight:600">View Your Listing →</a></p>
+          <p style="margin-top:12px"><a href="${dashboardUrl}" style="color:#ea5c29">Go to Dashboard</a></p>
+          <p style="color:#6b7280;font-size:13px;margin-top:20px">Share this with your customers and ask them to leave a review!</p>
+        </div>`,
+      }).catch(() => {});
+      // Milestone #1 — first_approved
+      checkApprovalMilestone(biz.id).catch(() => {});
+
+    } else if (body.data.status === "rejected") {
+      // Email #4 — Listing rejected → owner
+      const reason = (body.data as any).reason ?? "Please review our listing guidelines and resubmit.";
+      sendEmail({
+        to: ownerEmail,
+        subject: `Your listing needs changes`,
+        html: `<div style="font-family:sans-serif;max-width:600px;margin:0 auto;padding:20px">
+          <h2 style="color:#dc2626">Your Listing Needs Changes</h2>
+          <p>We reviewed <strong>${biz.name}</strong> and could not approve it at this time.</p>
+          <p><strong>Reason:</strong> ${reason}</p>
+          <p>Please update your listing and resubmit for review.</p>
+          <p><a href="${dashboardUrl}" style="background:#ea5c29;color:#fff;padding:10px 20px;border-radius:6px;text-decoration:none;font-weight:600">Go to Dashboard →</a></p>
+          <p style="color:#6b7280;font-size:13px;margin-top:20px">Need help? Contact us at ${siteUrl}/contact</p>
+        </div>`,
+      }).catch(() => {});
+
+    } else if (body.data.status === "suspended") {
+      // Email #5 — Listing suspended → owner
+      const reason = (body.data as any).reason ?? "Your listing has been suspended for violating our terms.";
+      sendEmail({
+        to: ownerEmail,
+        subject: `⚠️ Your listing has been suspended`,
+        html: `<div style="font-family:sans-serif;max-width:600px;margin:0 auto;padding:20px">
+          <h2 style="color:#d97706">⚠️ Your Listing Has Been Suspended</h2>
+          <p>Your business <strong>${biz.name}</strong> has been suspended on Hasanpur Connect.</p>
+          <p><strong>Reason:</strong> ${reason}</p>
+          <p>If you believe this is a mistake, please contact our admin team.</p>
+          <p><a href="${siteUrl}/contact" style="background:#ea5c29;color:#fff;padding:10px 20px;border-radius:6px;text-decoration:none;font-weight:600">Contact Admin →</a></p>
+        </div>`,
+      }).catch(() => {});
+    }
+  }
+
   return res.json(await enrichBusiness(biz));
 });
 

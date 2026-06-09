@@ -4,6 +4,7 @@ import { adminSessionsTable, adminLoginHistoryTable } from "@workspace/db";
 import { eq, desc } from "drizzle-orm";
 import { verifyAdminCredentials, generateSessionToken, generateId } from "../lib/auth";
 import { requireAdminAuth } from "../middlewares/adminAuth";
+import { sendEmail } from "../email/send-email";
 
 const router = Router();
 
@@ -37,6 +38,29 @@ router.post("/admin/login", async (req, res) => {
       success: true,
       sessionToken: token,
     });
+
+    // Email #8 — Admin login alert
+    if (process.env.ADMIN_EMAIL) {
+      const loginTime = new Date().toLocaleString("en-IN", {
+        timeZone: "Asia/Kolkata",
+        dateStyle: "full",
+        timeStyle: "short",
+      });
+      sendEmail({
+        to: process.env.ADMIN_EMAIL,
+        subject: `New admin login detected`,
+        html: `<div style="font-family:sans-serif;max-width:600px;margin:0 auto;padding:20px">
+          <h2 style="color:#ea5c29">New Admin Login Detected</h2>
+          <p>A successful login to the Hasanpur Connect admin panel was recorded.</p>
+          <table style="width:100%;border-collapse:collapse;margin:12px 0">
+            <tr><td style="padding:8px;font-weight:600;border:1px solid #e5e7eb">Time (IST)</td><td style="padding:8px;border:1px solid #e5e7eb">${loginTime}</td></tr>
+            <tr><td style="padding:8px;font-weight:600;border:1px solid #e5e7eb">IP Address</td><td style="padding:8px;border:1px solid #e5e7eb">${ip || "Unknown"}</td></tr>
+            <tr><td style="padding:8px;font-weight:600;border:1px solid #e5e7eb">Browser / Device</td><td style="padding:8px;border:1px solid #e5e7eb">${userAgent || "Unknown"}</td></tr>
+          </table>
+          <p style="color:#dc2626;font-size:13px">If this was not you, please revoke this session immediately from the admin panel.</p>
+        </div>`,
+      }).catch(() => {});
+    }
 
     return res.json({ token, expiresAt: expiresAt.toISOString() });
   } else {

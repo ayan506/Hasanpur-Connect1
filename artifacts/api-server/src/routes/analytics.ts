@@ -6,6 +6,7 @@ import {
 } from "@workspace/db";
 import { eq, and, sql, desc } from "drizzle-orm";
 import { TrackEventBody, GetBusinessAnalyticsParams } from "@workspace/api-zod";
+import { checkViewMilestones } from "../email/milestones";
 
 const router = Router();
 
@@ -24,6 +25,8 @@ router.post("/track", async (req, res) => {
       await db.update(businessesTable)
         .set({ viewCount: sql`${businessesTable.viewCount} + 1` })
         .where(eq(businessesTable.id, parsed.data.entityId));
+      // Milestone — 100 views, 500 views
+      checkViewMilestones(Number(parsed.data.entityId)).catch(() => {});
     }
   }
   return res.status(201).json({ ok: true });

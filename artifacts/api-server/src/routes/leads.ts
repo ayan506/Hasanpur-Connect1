@@ -3,6 +3,7 @@ import { db } from "@workspace/db";
 import { leadsTable, leadAssignmentsTable, businessesTable, categoriesTable } from "@workspace/db";
 import { eq, desc, and } from "drizzle-orm";
 import { requireAdminAuth } from "../middlewares/adminAuth";
+import { sendEmail } from "../email/send-email";
 
 const router = Router();
 
@@ -17,13 +18,35 @@ router.post("/", async (req, res) => {
 
   // Auto-assign to all approved businesses in that category
   if (categoryId) {
-    const businesses = await db.select({ id: businessesTable.id })
+    const businesses = await db
+      .select({ id: businessesTable.id, ownerEmail: businessesTable.ownerEmail, name: businessesTable.name })
       .from(businessesTable)
-      .where(and(eq(businessesTable.status, "approved"), eq(businessesTable.categoryId, Number(categoryId))));
+      .where(and(eq(businessesTable.status, "approved"), eq(businessesTable.categoryId, Number(categoryId))))
+      .limit(10);
+
     if (businesses.length > 0) {
       await db.insert(leadAssignmentsTable).values(
         businesses.map((b) => ({ leadId: lead.id, businessId: b.id }))
       );
+
+      // Email #7 — New lead → up to 10 business owners in category
+      for (const biz of businesses) {
+        if (!biz.ownerEmail) continue;
+        sendEmail({
+          to: biz.ownerEmail,
+          subject: `🔔 New service request in your category`,
+          html: `<div style="font-family:sans-serif;max-width:600px;margin:0 auto;padding:20px">
+            <h2 style="color:#ea5c29">🔔 New Service Request</h2>
+            <p>Someone is looking for services in your category on Hasanpur Connect. Here are the details:</p>
+            <table style="width:100%;border-collapse:collapse;margin:12px 0">
+              <tr><td style="padding:8px;font-weight:600;border:1px solid #e5e7eb">What they need</td><td style="padding:8px;border:1px solid #e5e7eb">${serviceRequest}</td></tr>
+              <tr><td style="padding:8px;font-weight:600;border:1px solid #e5e7eb">Customer Name</td><td style="padding:8px;border:1px solid #e5e7eb">${customerName}</td></tr>
+              <tr><td style="padding:8px;font-weight:600;border:1px solid #e5e7eb">Customer Phone</td><td style="padding:8px;border:1px solid #e5e7eb">${customerPhone}</td></tr>
+            </table>
+            <p><a href="${process.env.SITE_URL ?? ""}/dashboard" style="background:#ea5c29;color:#fff;padding:10px 20px;border-radius:6px;text-decoration:none;font-weight:600">View in Dashboard →</a></p>
+          </div>`,
+        }).catch(() => {});
+      }
     }
   }
 
