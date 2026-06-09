@@ -1,8 +1,8 @@
 import { Router } from "express";
 import { db } from "@workspace/db";
-import { adminSessionsTable, adminLoginHistoryTable } from "@workspace/db";
+import { adminSessionsTable, adminLoginHistoryTable, usersTable } from "@workspace/db";
 import { eq, desc } from "drizzle-orm";
-import { verifyAdminCredentials, generateSessionToken, generateId } from "../lib/auth";
+import { verifyAdminCredentials, generateSessionToken, generateId, hashPassword, verifyPassword } from "../lib/auth";
 import { requireAdminAuth } from "../middlewares/adminAuth";
 import { sendEmail } from "../email/send-email";
 
@@ -105,6 +105,55 @@ router.get("/admin/login-history", requireAdminAuth, async (_req, res) => {
 
 router.get("/admin/verify", requireAdminAuth, async (_req, res) => {
   return res.json({ ok: true });
+});
+
+// POST /api/auth/register-owner — create account with hashed password
+router.post("/auth/register-owner", async (req, res) => {
+  const { email, password, name } = req.body;
+  if (!email || !password) return res.status(400).json({ error: "email and password are required" });
+  if (typeof password !== "string" || password.length < 6)
+    return res.status(400).json({ error: "Password must be at least 6 characters" });
+
+  const existing = await db.select().from(usersTable).where(eq(usersTable.email, email)).limit(1);
+  if (existing.length > 0) {
+    const user = existing[0];
+    if (user.passwordHash) {
+      return res.status(409).json({ error: "An account with this email already exists. Please log in." });
+    }
+    // Existing account with no password — set the password now
+    const passwordHash = await hashPassword(password);
+    const [updated] = await db.update(usersTable)
+      .set({ passwordHash, name: name ?? user.name })
+      .where(eq(usersTable.id, user.id))
+      .returning();
+    return res.json({ id: updated.id, email: updated.email, name: updated.name, role: updated.role });
+  }
+
+  const passwordHash = await hashPassword(password);
+  const [user] = await db.insert(usersTable).values({
+    id: generateId(),
+    email,
+    name: name ?? null,
+    role: "business_owner",
+    passwordHash,
+  }).returning();
+  return res.status(201).json({ id: user.id, email: user.email, name: user.name, role: user.role });
+});
+
+// POST /api/auth/login — verify email + password
+router.post("/auth/login", async (req, res) => {
+  const { email, password } = req.body;
+  if (!email || !password) return res.status(400).json({ error: "Email and password are required" });
+
+  const [user] = await db.select().from(usersTable).where(eq(usersTable.email, email)).limit(1);
+  if (!user) return res.status(401).json({ error: "Invalid email or password" });
+  if (user.isSuspended) return res.status(403).json({ error: "Your account has been suspended. Please contact support." });
+  if (!user.passwordHash) return res.status(403).json({ error: "no_password" });
+
+  const valid = await verifyPassword(password, user.passwordHash);
+  if (!valid) return res.status(401).json({ error: "Invalid email or password" });
+
+  return res.json({ id: user.id, email: user.email, name: user.name, role: user.role });
 });
 
 export default router;

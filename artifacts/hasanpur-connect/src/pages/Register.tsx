@@ -90,14 +90,26 @@ export default function RegisterPage() {
     setBusinessHours(prev => ({ ...prev, [day]: { ...prev[day], [field]: value } }));
   };
 
-  const handleAccountCreate = (e: React.FormEvent) => {
+  const handleAccountCreate = async (e: React.FormEvent) => {
     e.preventDefault();
     setAccountError("");
     if (accountForm.password.length < 6) { setAccountError("Password must be at least 6 characters."); return; }
     if (accountForm.password !== accountForm.confirm) { setAccountError("Passwords do not match."); return; }
-    setAuth("business_owner", accountForm.email);
-    setForm(p => ({ ...p, ownerName: accountForm.name, ownerEmail: accountForm.email, ownerPhone: accountForm.phone, phone: p.phone || accountForm.phone, email: p.email || accountForm.email }));
-    toast({ title: "Account created!", description: "Now fill in your business details." });
+    const base = import.meta.env.BASE_URL?.replace(/\/$/, "") || "";
+    try {
+      const res = await fetch(`${base}/api/auth/register-owner`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: accountForm.email, password: accountForm.password, name: accountForm.name }),
+      });
+      const data = await res.json();
+      if (!res.ok) { setAccountError(data.error || "Registration failed. Please try again."); return; }
+      setAuth("business_owner", data.email);
+      setForm(p => ({ ...p, ownerName: accountForm.name, ownerEmail: accountForm.email, ownerPhone: accountForm.phone, phone: p.phone || accountForm.phone, email: p.email || accountForm.email }));
+      toast({ title: "Account created!", description: "Now fill in your business details." });
+    } catch {
+      setAccountError("Registration failed. Please try again.");
+    }
   };
 
   const handleGenerateFAQs = () => {

@@ -26,29 +26,116 @@ import { useMetaTags } from "@/hooks/use-meta-tags";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import {
   Building2, Users, Star, BookOpen, Settings, LogOut, CheckCircle, XCircle,
-  Trash2, Plus, Eye, TrendingUp, MessageSquare, Globe, Crown, ShieldCheck,
+  Trash2, Plus, Eye, EyeOff, TrendingUp, MessageSquare, Globe, Crown, ShieldCheck,
   Inbox, BarChart3, FileText, Clock, Check, X, MapPin, Bookmark, Megaphone,
   Zap, Layers, Edit2, Image, Phone, UserCheck, History, Shield,
-  Lightbulb, AlertCircle
+  Lightbulb, AlertCircle, Lock, Key, User
 } from "lucide-react";
+
+const BASE = import.meta.env.BASE_URL?.replace(/\/$/, "") || "";
 
 export default function Admin() {
   const [, setLocation] = useLocation();
-  const { role, logout } = useAuth();
+  const { role, setAuth, logout } = useAuth();
+  const [adminUsername, setAdminUsername] = useState("");
+  const [adminPassword, setAdminPassword] = useState("");
+  const [adminMasterKey, setAdminMasterKey] = useState("");
+  const [adminShowPass, setAdminShowPass] = useState(false);
+  const [adminLoginError, setAdminLoginError] = useState("");
+  const [adminLoginLoading, setAdminLoginLoading] = useState(false);
 
   useMetaTags({ title: "Admin Panel — Hasanpur Connect", description: "Admin dashboard" });
+
+  const handleAdminLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setAdminLoginError("");
+    setAdminLoginLoading(true);
+    try {
+      const res = await fetch(`${BASE}/api/admin/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username: adminUsername, password: adminPassword, masterKey: adminMasterKey }),
+      });
+      const data = await res.json();
+      if (!res.ok) { setAdminLoginError(data.error || "Invalid credentials"); return; }
+      setAuth("admin", adminUsername, data.token);
+    } catch {
+      setAdminLoginError("Login failed. Please try again.");
+    } finally {
+      setAdminLoginLoading(false);
+    }
+  };
 
   if (role !== "admin") {
     return (
       <Layout>
-        <div className="min-h-[80vh] flex items-center justify-center text-center px-4">
-          <div className="space-y-4">
-            <div className="w-20 h-20 rounded-full bg-muted flex items-center justify-center mx-auto">
-              <ShieldCheck className="w-10 h-10 text-muted-foreground" />
+        <div className="min-h-[80vh] flex items-center justify-center py-12 px-4">
+          <div className="w-full max-w-md space-y-6">
+            <div className="text-center">
+              <div className="w-16 h-16 rounded-full bg-amber-50 dark:bg-amber-900/20 flex items-center justify-center mx-auto mb-4">
+                <ShieldCheck className="w-8 h-8 text-amber-500" />
+              </div>
+              <h2 className="text-2xl font-bold">Admin Login</h2>
+              <p className="text-muted-foreground text-sm mt-1">Three-factor authentication required</p>
             </div>
-            <h2 className="text-2xl font-bold">Admin Access Only</h2>
-            <p className="text-muted-foreground">You need admin credentials to access this panel.</p>
-            <Link href="/login"><Button size="lg">Login as Admin</Button></Link>
+            <div className="border rounded-lg p-6 space-y-4 bg-card">
+              <form onSubmit={handleAdminLogin} className="space-y-4">
+                <div>
+                  <label className="text-sm font-medium leading-none">Username</label>
+                  <div className="relative mt-1">
+                    <User className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                    <input
+                      className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm pl-10 outline-none focus:ring-1 focus:ring-ring"
+                      value={adminUsername}
+                      onChange={e => setAdminUsername(e.target.value)}
+                      placeholder="Admin username"
+                      required
+                      autoComplete="username"
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label className="text-sm font-medium leading-none">Password</label>
+                  <div className="relative mt-1">
+                    <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                    <input
+                      className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm pl-10 pr-10 outline-none focus:ring-1 focus:ring-ring"
+                      type={adminShowPass ? "text" : "password"}
+                      value={adminPassword}
+                      onChange={e => setAdminPassword(e.target.value)}
+                      placeholder="Admin password"
+                      required
+                      autoComplete="current-password"
+                    />
+                    <button type="button" className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground" onClick={() => setAdminShowPass(p => !p)} tabIndex={-1}>
+                      {adminShowPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
+                  </div>
+                </div>
+                <div>
+                  <label className="text-sm font-medium leading-none">Master Key</label>
+                  <div className="relative mt-1">
+                    <Key className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                    <input
+                      className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm pl-10 outline-none focus:ring-1 focus:ring-ring"
+                      type="password"
+                      value={adminMasterKey}
+                      onChange={e => setAdminMasterKey(e.target.value)}
+                      placeholder="Enter master key"
+                      required
+                    />
+                  </div>
+                </div>
+                {adminLoginError && <p className="text-sm text-red-500">{adminLoginError}</p>}
+                <button
+                  type="submit"
+                  disabled={adminLoginLoading}
+                  className="inline-flex items-center justify-center w-full h-9 rounded-md bg-primary text-primary-foreground text-sm font-medium shadow hover:bg-primary/90 disabled:opacity-50 disabled:pointer-events-none"
+                >
+                  {adminLoginLoading ? "Verifying..." : "Admin Sign In"}
+                </button>
+              </form>
+            </div>
           </div>
         </div>
       </Layout>
@@ -1133,8 +1220,6 @@ function SettingsTab() {
     </div>
   );
 }
-
-const BASE = import.meta.env.BASE_URL?.replace(/\/$/, "") || "";
 
 function useAdminToken() {
   const { adminToken } = useAuth();
