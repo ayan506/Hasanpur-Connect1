@@ -1,8 +1,48 @@
 import { Router, type IRouter } from "express";
 import healthRouter from "./health";
+import categoriesRouter from "./categories";
+import businessesRouter from "./businesses";
+import productsRouter from "./products";
+import reviewsRouter from "./reviews";
+import enquiriesRouter from "./enquiries";
+import webdevRouter from "./webdev";
+import blogRouter from "./blog";
+import analyticsRouter from "./analytics";
+import settingsRouter from "./settings";
+import searchRouter from "./search";
+import adminUsersRouter from "./admin_users";
+import popupsRouter from "./popups";
+import authRouter from "./auth";
+import businessReportsRouter from "./business_reports";
+import carouselRouter from "./carousel";
+import customPagesRouter from "./custom_pages";
+import communityPartnersRouter from "./community_partners";
+import governmentContactsRouter from "./government_contacts";
+import leadsRouter from "./leads";
+import exportRouter from "./export";
 
 const router: IRouter = Router();
 
 router.use(healthRouter);
+router.use("/categories", categoriesRouter);
+router.use("/businesses", businessesRouter);
+router.use("/products", productsRouter);
+router.use("/reviews", reviewsRouter);
+router.use("/enquiries", enquiriesRouter);
+router.use("/webdev-enquiries", webdevRouter);
+router.use("/blog", blogRouter);
+router.use("/analytics", analyticsRouter);
+router.use("/settings", settingsRouter);
+router.use("/search", searchRouter);
+router.use("/admin/users", adminUsersRouter);
+router.use("/popups", popupsRouter);
+router.use(authRouter);
+router.use("/business-reports", businessReportsRouter);
+router.use("/carousel", carouselRouter);
+router.use("/pages", customPagesRouter);
+router.use("/community-partners", communityPartnersRouter);
+router.use("/government-contacts", governmentContactsRouter);
+router.use("/leads", leadsRouter);
+router.use("/export", exportRouter);
 
 export default router;

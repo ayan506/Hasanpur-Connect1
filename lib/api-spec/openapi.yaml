@@ -1,22 +1,31 @@
 openapi: 3.1.0
 info:
-  # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: Hasanpur Connect API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
-    description: Health operations
+  - name: categories
+  - name: businesses
+  - name: products
+  - name: reviews
+  - name: enquiries
+  - name: blog
+  - name: analytics
+  - name: settings
+  - name: webdev
+  - name: search
+  - name: popups
+
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,6 +33,845 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  # ── Categories ──────────────────────────────────────────────
+  /categories:
+    get:
+      operationId: listCategories
+      tags: [categories]
+      summary: List all categories
+      responses:
+        "200":
+          description: List of categories
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Category"
+    post:
+      operationId: createCategory
+      tags: [categories]
+      summary: Create a category (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CategoryInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Category"
+
+  /categories/{id}:
+    put:
+      operationId: updateCategory
+      tags: [categories]
+      summary: Update category (admin)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CategoryInput"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Category"
+    delete:
+      operationId: deleteCategory
+      tags: [categories]
+      summary: Delete category (admin)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  # ── Businesses ──────────────────────────────────────────────
+  /businesses:
+    get:
+      operationId: listBusinesses
+      tags: [businesses]
+      summary: List businesses with filters
+      parameters:
+        - name: category
+          in: query
+          schema:
+            type: ["string", "null"]
+        - name: status
+          in: query
+          schema:
+            type: ["string", "null"]
+        - name: premium
+          in: query
+          schema:
+            type: ["string", "null"]
+        - name: verified
+          in: query
+          schema:
+            type: ["string", "null"]
+        - name: q
+          in: query
+          schema:
+            type: ["string", "null"]
+        - name: page
+          in: query
+          schema:
+            type: ["integer", "null"]
+        - name: limit
+          in: query
+          schema:
+            type: ["integer", "null"]
+        - name: ownerEmail
+          in: query
+          schema:
+            type: ["string", "null"]
+      responses:
+        "200":
+          description: Paginated business list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BusinessList"
+    post:
+      operationId: createBusiness
+      tags: [businesses]
+      summary: Submit a new business listing
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BusinessInput"
+      responses:
+        "201":
+          description: Created (pending approval)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Business"
+
+  /businesses/featured:
+    get:
+      operationId: getFeaturedBusinesses
+      tags: [businesses]
+      summary: Get featured and premium businesses for homepage
+      responses:
+        "200":
+          description: Featured businesses
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FeaturedBusinesses"
+
+  /businesses/{slug}:
+    get:
+      operationId: getBusiness
+      tags: [businesses]
+      summary: Get a single business by slug
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Business details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BusinessDetail"
+        "404":
+          description: Not found
+
+  /businesses/{id}/status:
+    patch:
+      operationId: updateBusinessStatus
+      tags: [businesses]
+      summary: Update business status (admin)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BusinessStatusUpdate"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Business"
+
+  /businesses/{id}:
+    put:
+      operationId: updateBusiness
+      tags: [businesses]
+      summary: Update business listing (owner/admin)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BusinessInput"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Business"
+    delete:
+      operationId: deleteBusiness
+      tags: [businesses]
+      summary: Delete business (admin)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  # ── Products ──────────────────────────────────────────────
+  /products:
+    get:
+      operationId: listProducts
+      tags: [products]
+      summary: List products for a business
+      parameters:
+        - name: businessId
+          in: query
+          schema:
+            type: ["integer", "null"]
+      responses:
+        "200":
+          description: Products
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Product"
+    post:
+      operationId: createProduct
+      tags: [products]
+      summary: Add a product (premium business owner)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProductInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Product"
+
+  /products/{id}:
+    put:
+      operationId: updateProduct
+      tags: [products]
+      summary: Update product
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProductInput"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Product"
+    delete:
+      operationId: deleteProduct
+      tags: [products]
+      summary: Delete product
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  # ── Reviews ──────────────────────────────────────────────
+  /reviews:
+    get:
+      operationId: listReviews
+      tags: [reviews]
+      summary: List reviews (admin or per business)
+      parameters:
+        - name: businessId
+          in: query
+          schema:
+            type: ["integer", "null"]
+        - name: status
+          in: query
+          schema:
+            type: ["string", "null"]
+      responses:
+        "200":
+          description: Reviews
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Review"
+    post:
+      operationId: submitReview
+      tags: [reviews]
+      summary: Submit a review (guest or logged-in)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReviewInput"
+      responses:
+        "201":
+          description: Submitted (pending approval)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Review"
+
+  /reviews/{id}/status:
+    patch:
+      operationId: updateReviewStatus
+      tags: [reviews]
+      summary: Approve / reject review (admin)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReviewStatusUpdate"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Review"
+
+  /reviews/{id}:
+    delete:
+      operationId: deleteReview
+      tags: [reviews]
+      summary: Delete review (admin)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  # ── Enquiries ──────────────────────────────────────────────
+  /enquiries:
+    get:
+      operationId: listEnquiries
+      tags: [enquiries]
+      summary: List enquiries (admin / owner)
+      parameters:
+        - name: businessId
+          in: query
+          schema:
+            type: ["integer", "null"]
+      responses:
+        "200":
+          description: Enquiries
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Enquiry"
+    post:
+      operationId: submitEnquiry
+      tags: [enquiries]
+      summary: Submit a business enquiry
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EnquiryInput"
+      responses:
+        "201":
+          description: Submitted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Enquiry"
+
+  # ── Web Dev Enquiries ──────────────────────────────────────────────
+  /webdev-enquiries:
+    get:
+      operationId: listWebDevEnquiries
+      tags: [webdev]
+      summary: List web dev enquiries (admin)
+      responses:
+        "200":
+          description: Web dev enquiries
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/WebDevEnquiry"
+    post:
+      operationId: submitWebDevEnquiry
+      tags: [webdev]
+      summary: Submit a web development enquiry
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WebDevEnquiryInput"
+      responses:
+        "201":
+          description: Submitted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WebDevEnquiry"
+
+  # ── Blog ──────────────────────────────────────────────
+  /blog:
+    get:
+      operationId: listBlogPosts
+      tags: [blog]
+      summary: List published blog posts
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: ["string", "null"]
+        - name: page
+          in: query
+          schema:
+            type: ["integer", "null"]
+        - name: limit
+          in: query
+          schema:
+            type: ["integer", "null"]
+      responses:
+        "200":
+          description: Blog posts
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BlogList"
+    post:
+      operationId: createBlogPost
+      tags: [blog]
+      summary: Create blog post (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BlogPostInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BlogPost"
+
+  /blog/{slug}:
+    get:
+      operationId: getBlogPost
+      tags: [blog]
+      summary: Get a single blog post by slug
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Blog post
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BlogPost"
+        "404":
+          description: Not found
+
+  /blog/{id}:
+    put:
+      operationId: updateBlogPost
+      tags: [blog]
+      summary: Update blog post (admin)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BlogPostInput"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BlogPost"
+    delete:
+      operationId: deleteBlogPost
+      tags: [blog]
+      summary: Delete blog post (admin)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  # ── Analytics ──────────────────────────────────────────────
+  /analytics/track:
+    post:
+      operationId: trackEvent
+      tags: [analytics]
+      summary: Track a user event (page view, click, etc.)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AnalyticsEventInput"
+      responses:
+        "201":
+          description: Tracked
+
+  /analytics/summary:
+    get:
+      operationId: getAnalyticsSummary
+      tags: [analytics]
+      summary: Get platform analytics summary (admin)
+      responses:
+        "200":
+          description: Analytics summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AnalyticsSummary"
+
+  /analytics/business/{id}:
+    get:
+      operationId: getBusinessAnalytics
+      tags: [analytics]
+      summary: Get analytics for a specific business (owner/admin)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Business analytics
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BusinessAnalytics"
+
+  # ── Settings ──────────────────────────────────────────────
+  /settings:
+    get:
+      operationId: getSettings
+      tags: [settings]
+      summary: Get all site settings
+      responses:
+        "200":
+          description: Site settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SiteSettings"
+    put:
+      operationId: updateSettings
+      tags: [settings]
+      summary: Update site settings (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SiteSettings"
+      responses:
+        "200":
+          description: Updated settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SiteSettings"
+
+  # ── Search ──────────────────────────────────────────────
+  /search:
+    get:
+      operationId: search
+      tags: [search]
+      summary: Search businesses and products
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: type
+          in: query
+          schema:
+            type: ["string", "null"]
+        - name: category
+          in: query
+          schema:
+            type: ["string", "null"]
+      responses:
+        "200":
+          description: Search results
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SearchResults"
+
+  # ── Admin Users ──────────────────────────────────────────────
+  /admin/users:
+    get:
+      operationId: listUsers
+      tags: [settings]
+      summary: List all users (admin)
+      responses:
+        "200":
+          description: Users
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/User"
+    post:
+      operationId: registerUser
+      tags: [settings]
+      summary: Register a new user account
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UserRegistration"
+      responses:
+        "201":
+          description: Registered user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        "409":
+          description: Email already registered
+
+  /admin/users/by-email:
+    get:
+      operationId: getUserByEmail
+      tags: [settings]
+      summary: Get a user by email
+      parameters:
+        - name: email
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: User found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        "404":
+          description: Not found
+
+  /admin/users/{id}/role:
+    patch:
+      operationId: updateUserRole
+      tags: [settings]
+      summary: Update user role (admin)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UserRoleUpdate"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+
+  # ── Popups ──────────────────────────────────────────────
+  /popups:
+    get:
+      operationId: listActivePopups
+      tags: [popups]
+      summary: List active popups (public)
+      responses:
+        "200":
+          description: Active popups
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Popup"
+    post:
+      operationId: createPopup
+      tags: [popups]
+      summary: Create popup (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PopupInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Popup"
+
+  /popups/all:
+    get:
+      operationId: listAllPopups
+      tags: [popups]
+      summary: List all popups (admin)
+      responses:
+        "200":
+          description: All popups
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Popup"
+
+  /popups/{id}:
+    put:
+      operationId: updatePopup
+      tags: [popups]
+      summary: Update popup (admin)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PopupInput"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Popup"
+    delete:
+      operationId: deletePopup
+      tags: [popups]
+      summary: Delete popup (admin)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
 components:
   schemas:
     HealthStatus:
@@ -31,6 +879,562 @@ components:
       properties:
         status:
           type: string
-      required:
-        - status
+      required: [status]
 
+    # ── Popup ──
+    Popup:
+      type: object
+      required: [id, title, type, isEnabled, createdAt]
+      properties:
+        id:            { type: integer }
+        title:         { type: string }
+        description:   { type: ["string", "null"] }
+        type:          { type: string }
+        imageUrl:      { type: ["string", "null"] }
+        buttonText:    { type: ["string", "null"] }
+        buttonUrl:     { type: ["string", "null"] }
+        bgColor:       { type: ["string", "null"] }
+        isEnabled:     { type: boolean }
+        scheduleStart: { type: ["string", "null"] }
+        scheduleEnd:   { type: ["string", "null"] }
+        createdAt:     { type: string }
+
+    PopupInput:
+      type: object
+      required: [title, type]
+      properties:
+        title:         { type: string }
+        description:   { type: string }
+        type:          { type: string }
+        imageUrl:      { type: string }
+        buttonText:    { type: string }
+        buttonUrl:     { type: string }
+        bgColor:       { type: string }
+        isEnabled:     { type: boolean }
+        scheduleStart: { type: string }
+        scheduleEnd:   { type: string }
+
+    # ── Category ──
+    Category:
+      type: object
+      required: [id, name, slug, icon, businessCount]
+      properties:
+        id:           { type: integer }
+        name:         { type: string }
+        slug:         { type: string }
+        icon:         { type: string }
+        description:  { type: ["string", "null"] }
+        businessCount: { type: integer }
+        isFeatured:   { type: boolean }
+        sortOrder:    { type: integer }
+        createdAt:    { type: string }
+
+    CategoryInput:
+      type: object
+      required: [name, icon]
+      properties:
+        name:        { type: string }
+        icon:        { type: string }
+        description: { type: string }
+        isFeatured:  { type: boolean }
+        sortOrder:   { type: integer }
+
+    # ── Business ──
+    Business:
+      type: object
+      required: [id, name, slug, categoryId, categoryName, status, isPremium, isVerified, isFeatured, createdAt]
+      properties:
+        id:             { type: integer }
+        name:           { type: string }
+        slug:           { type: string }
+        categoryId:     { type: integer }
+        categoryName:   { type: string }
+        description:    { type: ["string", "null"] }
+        address:        { type: ["string", "null"] }
+        landmark:       { type: ["string", "null"] }
+        pinCode:        { type: ["string", "null"] }
+        phone:          { type: ["string", "null"] }
+        alternatePhone: { type: ["string", "null"] }
+        whatsapp:       { type: ["string", "null"] }
+        email:          { type: ["string", "null"] }
+        website:        { type: ["string", "null"] }
+        logo:           { type: ["string", "null"] }
+        coverImage:     { type: ["string", "null"] }
+        status:         { type: string }
+        isPremium:      { type: boolean }
+        isVerified:     { type: boolean }
+        isFeatured:     { type: boolean }
+        establishmentYear: { type: ["string", "null"] }
+        averageRating:  { type: ["number", "null"] }
+        reviewCount:    { type: integer }
+        viewCount:      { type: integer }
+        createdAt:      { type: string }
+
+    BusinessDetail:
+      type: object
+      required: [id, name, slug, categoryId, categoryName, status, isPremium, isVerified, isFeatured, createdAt]
+      properties:
+        id:             { type: integer }
+        name:           { type: string }
+        slug:           { type: string }
+        categoryId:     { type: integer }
+        categoryName:   { type: string }
+        description:    { type: ["string", "null"] }
+        address:        { type: ["string", "null"] }
+        landmark:       { type: ["string", "null"] }
+        pinCode:        { type: ["string", "null"] }
+        latitude:       { type: ["number", "null"] }
+        longitude:      { type: ["number", "null"] }
+        phone:          { type: ["string", "null"] }
+        alternatePhone: { type: ["string", "null"] }
+        whatsapp:       { type: ["string", "null"] }
+        email:          { type: ["string", "null"] }
+        website:        { type: ["string", "null"] }
+        mapEmbed:       { type: ["string", "null"] }
+        socialLinks:    { type: ["object", "null"] }
+        businessHours:  { type: ["object", "null"] }
+        logo:           { type: ["string", "null"] }
+        coverImage:     { type: ["string", "null"] }
+        ownerName:      { type: ["string", "null"] }
+        ownerPhone:     { type: ["string", "null"] }
+        ownerEmail:     { type: ["string", "null"] }
+        gallery:
+          type: array
+          items:
+            type: string
+        services:
+          type: array
+          items:
+            type: string
+        faqs:
+          type: array
+          items:
+            $ref: "#/components/schemas/FAQ"
+        status:         { type: string }
+        isPremium:      { type: boolean }
+        isVerified:     { type: boolean }
+        isFeatured:     { type: boolean }
+        establishmentYear: { type: ["string", "null"] }
+        gstNumber:      { type: ["string", "null"] }
+        panNumber:      { type: ["string", "null"] }
+        averageRating:  { type: ["number", "null"] }
+        reviewCount:    { type: integer }
+        viewCount:      { type: integer }
+        products:
+          type: array
+          items:
+            $ref: "#/components/schemas/Product"
+        reviews:
+          type: array
+          items:
+            $ref: "#/components/schemas/Review"
+        createdAt:      { type: string }
+
+    FAQ:
+      type: object
+      required: [question, answer]
+      properties:
+        question: { type: string }
+        answer:   { type: string }
+
+    BusinessList:
+      type: object
+      required: [businesses, total, page, limit]
+      properties:
+        businesses:
+          type: array
+          items:
+            $ref: "#/components/schemas/Business"
+        total:  { type: integer }
+        page:   { type: integer }
+        limit:  { type: integer }
+
+    FeaturedBusinesses:
+      type: object
+      required: [featured, premium, verified, recent, popular]
+      properties:
+        featured:
+          type: array
+          items:
+            $ref: "#/components/schemas/Business"
+        premium:
+          type: array
+          items:
+            $ref: "#/components/schemas/Business"
+        verified:
+          type: array
+          items:
+            $ref: "#/components/schemas/Business"
+        recent:
+          type: array
+          items:
+            $ref: "#/components/schemas/Business"
+        popular:
+          type: array
+          items:
+            $ref: "#/components/schemas/Business"
+
+    BusinessInput:
+      type: object
+      required: [name, categoryId]
+      properties:
+        name:             { type: string }
+        categoryId:       { type: integer }
+        description:      { type: string }
+        address:          { type: string }
+        landmark:         { type: string }
+        pinCode:          { type: string }
+        latitude:         { type: number }
+        longitude:        { type: number }
+        phone:            { type: string }
+        alternatePhone:   { type: string }
+        whatsapp:         { type: string }
+        email:            { type: string }
+        website:          { type: string }
+        mapEmbed:         { type: string }
+        socialLinks:      { type: object }
+        businessHours:    { type: object }
+        logo:             { type: string }
+        coverImage:       { type: string }
+        ownerName:        { type: string }
+        ownerPhone:       { type: string }
+        ownerEmail:       { type: string }
+        establishmentYear: { type: string }
+        gstNumber:        { type: string }
+        panNumber:        { type: string }
+        gallery:
+          type: array
+          items:
+            type: string
+        services:
+          type: array
+          items:
+            type: string
+        faqs:
+          type: array
+          items:
+            $ref: "#/components/schemas/FAQ"
+
+    BusinessStatusUpdate:
+      type: object
+      required: [status]
+      properties:
+        status:     { type: string }
+        isPremium:  { type: boolean }
+        isVerified: { type: boolean }
+        isFeatured: { type: boolean }
+        premiumExpiresAt: { type: ["string", "null"] }
+
+    # ── Product ──
+    Product:
+      type: object
+      required: [id, businessId, name, price, isActive]
+      properties:
+        id:          { type: integer }
+        businessId:  { type: integer }
+        name:        { type: string }
+        image:       { type: ["string", "null"] }
+        description: { type: ["string", "null"] }
+        price:       { type: string }
+        isActive:    { type: boolean }
+        createdAt:   { type: string }
+
+    ProductInput:
+      type: object
+      required: [businessId, name, price]
+      properties:
+        businessId:  { type: integer }
+        name:        { type: string }
+        image:       { type: string }
+        description: { type: string }
+        price:       { type: string }
+
+    # ── Review ──
+    Review:
+      type: object
+      required: [id, businessId, reviewerName, rating, status, createdAt]
+      properties:
+        id:           { type: integer }
+        businessId:   { type: integer }
+        businessName: { type: ["string", "null"] }
+        reviewerName: { type: string }
+        reviewerEmail: { type: ["string", "null"] }
+        rating:       { type: integer }
+        content:      { type: ["string", "null"] }
+        status:       { type: string }
+        createdAt:    { type: string }
+
+    ReviewInput:
+      type: object
+      required: [businessId, reviewerName, rating]
+      properties:
+        businessId:    { type: integer }
+        reviewerName:  { type: string }
+        reviewerEmail: { type: string }
+        rating:        { type: integer }
+        content:       { type: string }
+
+    ReviewStatusUpdate:
+      type: object
+      required: [status]
+      properties:
+        status: { type: string }
+
+    # ── Enquiry ──
+    Enquiry:
+      type: object
+      required: [id, businessId, name, phone, createdAt]
+      properties:
+        id:           { type: integer }
+        businessId:   { type: integer }
+        businessName: { type: ["string", "null"] }
+        name:         { type: string }
+        phone:        { type: string }
+        email:        { type: ["string", "null"] }
+        message:      { type: ["string", "null"] }
+        createdAt:    { type: string }
+
+    EnquiryInput:
+      type: object
+      required: [businessId, name, phone]
+      properties:
+        businessId: { type: integer }
+        name:       { type: string }
+        phone:      { type: string }
+        email:      { type: string }
+        message:    { type: string }
+
+    # ── Web Dev Enquiry ──
+    WebDevEnquiry:
+      type: object
+      required: [id, name, phone, createdAt]
+      properties:
+        id:           { type: integer }
+        name:         { type: string }
+        phone:        { type: string }
+        businessName: { type: ["string", "null"] }
+        businessType: { type: ["string", "null"] }
+        budget:       { type: ["string", "null"] }
+        message:      { type: ["string", "null"] }
+        createdAt:    { type: string }
+
+    WebDevEnquiryInput:
+      type: object
+      required: [name, phone]
+      properties:
+        name:         { type: string }
+        phone:        { type: string }
+        businessName: { type: string }
+        businessType: { type: string }
+        budget:       { type: string }
+        message:      { type: string }
+
+    # ── Blog ──
+    BlogPost:
+      type: object
+      required: [id, title, slug, status, createdAt]
+      properties:
+        id:               { type: integer }
+        title:            { type: string }
+        slug:             { type: string }
+        content:          { type: ["string", "null"] }
+        excerpt:          { type: ["string", "null"] }
+        featuredImage:    { type: ["string", "null"] }
+        category:         { type: ["string", "null"] }
+        tags:
+          type: array
+          items:
+            type: string
+        status:           { type: string }
+        metaTitle:        { type: ["string", "null"] }
+        metaDescription:  { type: ["string", "null"] }
+        authorName:       { type: ["string", "null"] }
+        createdAt:        { type: string }
+        updatedAt:        { type: string }
+
+    BlogList:
+      type: object
+      required: [posts, total, page, limit]
+      properties:
+        posts:
+          type: array
+          items:
+            $ref: "#/components/schemas/BlogPost"
+        total: { type: integer }
+        page:  { type: integer }
+        limit: { type: integer }
+
+    BlogPostInput:
+      type: object
+      required: [title]
+      properties:
+        title:           { type: string }
+        content:         { type: string }
+        excerpt:         { type: string }
+        featuredImage:   { type: string }
+        category:        { type: string }
+        tags:
+          type: array
+          items:
+            type: string
+        status:          { type: string }
+        metaTitle:       { type: string }
+        metaDescription: { type: string }
+
+    # ── Analytics ──
+    AnalyticsEventInput:
+      type: object
+      required: [eventType]
+      properties:
+        eventType:   { type: string }
+        entityId:    { type: ["integer", "null"] }
+        entityType:  { type: ["string", "null"] }
+        metadata:    { type: ["object", "null"] }
+
+    AnalyticsSummary:
+      type: object
+      required: [totalBusinesses, premiumBusinesses, verifiedBusinesses, totalReviews, totalEnquiries, totalProducts, topCategories, recentActivity]
+      properties:
+        totalBusinesses:    { type: integer }
+        premiumBusinesses:  { type: integer }
+        verifiedBusinesses: { type: integer }
+        pendingBusinesses:  { type: integer }
+        totalReviews:       { type: integer }
+        totalEnquiries:     { type: integer }
+        totalProducts:      { type: integer }
+        totalBlogPosts:     { type: integer }
+        topCategories:
+          type: array
+          items:
+            $ref: "#/components/schemas/CategoryStat"
+        mostViewedBusinesses:
+          type: array
+          items:
+            $ref: "#/components/schemas/Business"
+        recentActivity:
+          type: array
+          items:
+            $ref: "#/components/schemas/ActivityItem"
+        dailyVisits:
+          type: array
+          items:
+            $ref: "#/components/schemas/DailyStat"
+
+    BusinessAnalytics:
+      type: object
+      required: [businessId, profileViews, whatsappClicks, callClicks, websiteClicks, enquiryCount, reviewCount, productViews]
+      properties:
+        businessId:     { type: integer }
+        profileViews:   { type: integer }
+        whatsappClicks: { type: integer }
+        callClicks:     { type: integer }
+        websiteClicks:  { type: integer }
+        enquiryCount:   { type: integer }
+        reviewCount:    { type: integer }
+        productViews:   { type: integer }
+        averageRating:  { type: ["number", "null"] }
+
+    CategoryStat:
+      type: object
+      required: [categoryId, categoryName, count]
+      properties:
+        categoryId:   { type: integer }
+        categoryName: { type: string }
+        count:        { type: integer }
+
+    ActivityItem:
+      type: object
+      required: [type, message, createdAt]
+      properties:
+        type:      { type: string }
+        message:   { type: string }
+        createdAt: { type: string }
+
+    DailyStat:
+      type: object
+      required: [date, count]
+      properties:
+        date:  { type: string }
+        count: { type: integer }
+
+    # ── Settings ──
+    SiteSettings:
+      type: object
+      properties:
+        siteName:             { type: string }
+        siteTagline:          { type: string }
+        contactPhone:         { type: string }
+        contactWhatsapp:      { type: string }
+        contactEmail:         { type: string }
+        address:              { type: string }
+        facebookUrl:          { type: string }
+        instagramUrl:         { type: string }
+        twitterUrl:           { type: string }
+        youtubeUrl:           { type: string }
+        googleAnalyticsId:    { type: string }
+        googleAdsenseId:      { type: string }
+        metaTitle:            { type: string }
+        metaDescription:      { type: string }
+        footerText:           { type: string }
+        developerCreditEnabled: { type: boolean }
+        developerName:        { type: string }
+        developerUrl:         { type: string }
+        developerLinkNewTab:  { type: boolean }
+        developerLinkNofollow: { type: boolean }
+        marqueeText:             { type: string }
+        marqueeEnabled:          { type: boolean }
+        marqueeSpeed:            { type: string }
+        maintenanceMode:         { type: boolean }
+        announcementText:        { type: string }
+        announcementEnabled:     { type: boolean }
+        announcementType:        { type: string }
+        announcementBgColor:     { type: string }
+        announcementTextColor:   { type: string }
+        announcementLink:        { type: string }
+        announcementImage:       { type: string }
+        announcementPosition:    { type: string }
+        announcementStartDate:   { type: string }
+        announcementEndDate:     { type: string }
+        seoOgImage:              { type: string }
+        seoKeywords:             { type: string }
+        seoGoogleSearchConsole:  { type: string }
+        seoRobotsNoIndex:        { type: boolean }
+        faviconUrl:              { type: string }
+
+    # ── User ──
+    User:
+      type: object
+      required: [id, email, role, createdAt]
+      properties:
+        id:        { type: string }
+        email:     { type: string }
+        name:      { type: ["string", "null"] }
+        role:      { type: string }
+        createdAt: { type: string }
+
+    UserRoleUpdate:
+      type: object
+      required: [role]
+      properties:
+        role: { type: string }
+
+    UserRegistration:
+      type: object
+      required: [email, name]
+      properties:
+        email:    { type: string }
+        name:     { type: string }
+        phone:    { type: ["string", "null"] }
+        role:     { type: ["string", "null"] }
+
+    # ── Search ──
+    SearchResults:
+      type: object
+      required: [businesses, total]
+      properties:
+        businesses:
+          type: array
+          items:
+            $ref: "#/components/schemas/Business"
+        total:  { type: integer }
+        query:  { type: string }

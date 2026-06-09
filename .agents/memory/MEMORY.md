@@ -1,0 +1,2 @@
+- [Hasanpur Connect Architecture](hasanpur-connect-arch.md) — admin auth pattern, BASE constant, useAdminToken helper, tab data loading pattern
+- [Hasanpur Connect DB Schema](hasanpur-connect-schema.md) — table names and key field name gotchas (categoryId not category, content not comment, etc.)

@@ -1,0 +1,23 @@
+import type { Request, Response, NextFunction } from "express";
+import { db } from "@workspace/db";
+import { adminSessionsTable } from "@workspace/db";
+import { eq, and, gt } from "drizzle-orm";
+
+export async function requireAdminAuth(req: Request, res: Response, next: NextFunction): Promise<void> {
+  const token = req.headers["x-admin-token"] as string | undefined;
+  if (!token) { res.status(401).json({ error: "Unauthorized" }); return; }
+
+  const [session] = await db
+    .select()
+    .from(adminSessionsTable)
+    .where(
+      and(
+        eq(adminSessionsTable.token, token),
+        eq(adminSessionsTable.isRevoked, false),
+        gt(adminSessionsTable.expiresAt, new Date()),
+      ),
+    );
+
+  if (!session) { res.status(401).json({ error: "Unauthorized" }); return; }
+  next();
+}
